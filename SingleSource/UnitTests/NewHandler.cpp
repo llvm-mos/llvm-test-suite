@@ -6,6 +6,11 @@
 // and the ability to extend the heap in the new_handler.
 #ifdef __LLVM_MOS_SDK
 
+// Each allocation's result is stored here. The compiler may omit the
+// allocation of a new-expression whose result goes unused, and then the new
+// handler never runs.
+void *volatile sink;
+
 int main() {
     __set_heap_limit(500);
 
@@ -28,7 +33,7 @@ int main() {
         std::set_new_handler(nullptr);
     });
 
-    auto alloc = new KilobyteBuf{};
+    sink = new KilobyteBuf{};
 
     if (__heap_limit() != 1040) {
         puts("HEAP LIMIT IS WRONG");
@@ -42,6 +47,7 @@ int main() {
 
     // Test the non-throwing default handler path.
     auto alloc2 = new (std::nothrow) KilobyteBuf{};
+    sink = alloc2;
     if (alloc2) {
         puts("UNEXPECTED ALLOC SUCCESS");
         abort();
@@ -52,7 +58,7 @@ int main() {
         exit(3);
     });
 
-    alloc2 = new KilobyteBuf{};
+    sink = new KilobyteBuf{};
 
     exit(0);
 }
