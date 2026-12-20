@@ -8,9 +8,16 @@ namespace {
 // recreate std::move and std::unique_ptr<T[]>
 template <class T> T &&move(T &src) { return static_cast<T &&>(src); }
 
+// Each allocation's result is stored here. The compiler may omit the
+// allocation of a new-expression whose result is otherwise unused, assuming it
+// succeeds, and then the allocator under test never runs.
+void *volatile sink;
+
 template <class T> struct unique_ptr {
-  unique_ptr(std::size_t N) : m_ptr{new T[N]} {}
-  unique_ptr(std::size_t N, std::nothrow_t) : m_ptr{new (std::nothrow) T[N]} {}
+  unique_ptr(std::size_t N) : m_ptr{new T[N]} { sink = m_ptr; }
+  unique_ptr(std::size_t N, std::nothrow_t) : m_ptr{new (std::nothrow) T[N]} {
+    sink = m_ptr;
+  }
   unique_ptr() = default;
   unique_ptr(const unique_ptr &) = delete;
 
