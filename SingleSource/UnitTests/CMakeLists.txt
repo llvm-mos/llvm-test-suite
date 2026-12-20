@@ -102,6 +102,10 @@ if (CMAKE_BUILD_TYPE STREQUAL Debug)
   list(REMOVE_ITEM Source fixed_point.cpp)
 endif()
 endif()
+if (ARCH MATCHES "riscv32")
+  # 8-byte atomics aren't supported on RV32.
+  list(REMOVE_ITEM Source AtomicOps.c)
+endif()
 
 # Enable matrix types extension tests for compilers supporting -fenable-matrix.
 check_c_compiler_flag(-fenable-matrix COMPILER_HAS_MATRIX_FLAG)

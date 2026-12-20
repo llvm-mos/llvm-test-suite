@@ -192,6 +192,7 @@ file(GLOB FAILING_FILES CONFIGURE_DEPENDS
   uninit-if-clause.f95
 
   # These tests are expected to issue a compile-time error, but succeed instead.
+  cache-2.f95
   routine-8.f90
   routine-intrinsic-2.f
 

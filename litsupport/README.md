@@ -66,12 +66,19 @@ code; typical examples are:
   compilation statistics can be collected anyway.
 - `cmake -DTEST_SUITE_RUN_UNDER=qemu` enable the `run_under` module and will
   prefix all benchmark invocations with the specified command (here: `qemu`).
+- `cmake -DTEST_SUITE_TIMEIT_INSIDE_RUN_UNDER=On` makes the run-under command
+  wrap `timeit` (i.e. `run_under(timeit-target(benchmark))`) instead of the default
+  `timeit(run_under(benchmark))`. Use it when the run-under command is a native
+  wrapper (e.g. a profiler such as `perf record --` or `xctrace record
+  --launch --`) that would otherwise be the process `timeit` measures, which
+  would attribute the profiler's own time and counters to the benchmark.
 - `cmake -DTEST_SUITE_REMOTE_HOST=xxx` enabled the `remote` module that uses
   ssh to run benchmarks on a remote device (assuming shared file systems).
 - `cmake -DTEST_SUITE_PROFILE_GENERATE` compiles benchmark with
   `-fprofile-instr-generate` and enables the `profilegen` module that runs
   `llvm-profdata` after running the benchmarks. To use LLVM IR PGO instead of
-  the clang frontend's PGO feature, set `-DTEST_SUITE_USE_IR_PGO=On`.
+  the clang frontend's PGO feature, set `-DTEST_SUITE_USE_IR_PGO=On`. Custom
+  profile directory can be specified with `-DTEST_SUITE_PROFILE_DIR=<dir>`.
 
 Available modules are found in the `litsupport/modules` directory.
 

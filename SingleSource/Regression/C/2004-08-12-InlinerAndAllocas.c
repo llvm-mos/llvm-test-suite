@@ -2,7 +2,7 @@
 // the stack memory allocated in it.
 
 
-#if defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)
+#if defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__) || defined(__MVS__)
 #include <stdlib.h>
 #else
 #include <alloca.h>

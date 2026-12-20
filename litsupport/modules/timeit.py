@@ -1,5 +1,7 @@
 from litsupport import shellcommand
 from litsupport import testplan
+import hashlib
+import lit.Test
 import os
 import re
 
@@ -9,10 +11,10 @@ def _mutateCommandLine(context, commandline):
     config = context.config
     cmd = shellcommand.parse(commandline)
 
-    if config.user_mode_emulation:
-        # user_mode_emulation should be true if tests are being run via
-        # user-mode emulation (e.g. Qemu) and thus the host version of timeit
-        # should be used.
+    if config.user_mode_emulation and not config.timeit_inside_run_under:
+        # The run-under command is an emulator that runs on the host, and
+        # timeit wraps it, so it is a host binary. Inside the run-under command,
+        # timeit-target runs wherever the benchmark does.
         timeit_name = "timeit"
     else:
         timeit_name = "timeit-target"
@@ -75,12 +77,27 @@ def _mutateScript(context, script):
     return testplan.mutateScript(context, script, _mutateCommandLine)
 
 
+def _runLineHash(line):
+    """Short hash of a RUN line, so that per-RUN-line results don't silently
+    get attributed to a different RUN line when lines are inserted, removed or
+    reordered in the test file."""
+    return hashlib.sha256(line.encode("utf-8")).hexdigest()[:8]
+
+
 def _collectTime(context, timefiles, metric_name="exec_time"):
-    time = 0.0
-    for timefile in timefiles:
+    total_time = 0.0
+    assert len(timefiles) == len(context.raw_runscript)
+    for i, (timefile, runline) in enumerate(zip(timefiles, context.raw_runscript)):
         filecontent = context.read_result_file(context, timefile)
-        time += getUserTimeFromContents(filecontent)
-    return {metric_name: time}
+        time = getUserTimeFromContents(filecontent)
+        # Report each RUN line of a multi-RUN-line test as a micro-test result,
+        # e.g. "mytest.test:run0-1a2b3c4d".
+        if len(timefiles) > 1:
+            result = lit.Test.Result(lit.Test.PASS)
+            result.addMetric(metric_name, lit.Test.toMetricValue(time))
+            context.micro_results[f"run{i}-{_runLineHash(runline)}"] = result
+        total_time += time
+    return {metric_name: total_time}
 
 
 def mutatePlan(context, plan):
@@ -93,13 +110,6 @@ def mutatePlan(context, plan):
     )
 
 
-def getUserTime(filename):
-    """Extract the user time from a .time file produced by timeit"""
-    with open(filename) as fd:
-        contents = fd.read()
-        return getUserTimeFromContents(contents)
-
-
 def getUserTimeFromContents(contents):
     from_bytes = lambda s: s.decode("utf-8") if type(s) == bytes else s
     lines = [from_bytes(l) for l in contents.splitlines()]
@@ -108,3 +118,13 @@ def getUserTimeFromContents(contents):
 
     m = re.match(r"user\s+([0-9.]+)", line[0])
     return float(m.group(1))
+
+
+def getMaxRSSFromContents(contents):
+    from_bytes = lambda s: s.decode("utf-8") if type(s) == bytes else s
+    lines = [from_bytes(l) for l in contents.splitlines()]
+    line = [line for line in lines if line.startswith("maxrss")]
+    if len(line) == 0:
+        return 0
+    m = re.match(r"maxrss\s+([0-9]+)", line[0])
+    return int(m.group(1))
